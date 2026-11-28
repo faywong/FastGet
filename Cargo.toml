@@ -1,0 +1,12 @@
+[package]
+name = "mini-axel"
+version = "0.1.0"
+edition = "2021"
+description = "Ultra-small multi-threaded HTTP/HTTPS & BitTorrent downloader with native Win32 GUI"
+
+[profile.release]
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
