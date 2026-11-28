@@ -2,6 +2,7 @@
 
 mod bencode;
 mod bt;
+mod ftp;
 mod http;
 mod sha1;
 mod state;
@@ -169,8 +170,8 @@ unsafe fn start_download(ui: &mut UiHandles) {
     let threads = threads_str.parse::<usize>().unwrap_or(8).clamp(1, 32);
 
     if target.is_empty() {
-        let msg = to_wide("Please enter an HTTP/HTTPS URL, magnet link, or .torrent path.");
-        let cap = to_wide("Mini-Axel");
+        let msg = to_wide("Please enter an HTTP/HTTPS, FTP/SFTP, magnet link, or .torrent path.");
+        let cap = to_wide("FastGet");
         MessageBoxW(ui.hwnd, msg.as_ptr(), cap.as_ptr(), 0x30);
         return;
     }
@@ -205,10 +206,14 @@ unsafe fn start_download(ui: &mut UiHandles) {
             } else {
                 http::run_http_download(&target, &save_dir, threads, st.clone()).map(|_| ())
             }
+        } else if lower.starts_with("ftp://") {
+            ftp::run_ftp_download(&target, &save_dir, st.clone()).map(|_| ())
+        } else if lower.starts_with("sftp://") {
+            ftp::run_sftp_download(&target, &save_dir, st.clone()).map(|_| ())
         } else if lower.starts_with("magnet:") || PathBuf::from(&target).is_file() {
             bt::run_bt_download(&target, &save_dir, threads, st.clone()).map(|_| ())
         } else {
-            Err("Unsupported input. Use http(s)://, magnet:, or a local .torrent file.".to_string())
+            Err("Unsupported input. Use http(s)://, ftp://, sftp://, magnet:, or a local .torrent file.".to_string())
         };
 
         if let Err(e) = res {
@@ -296,7 +301,7 @@ unsafe extern "system" fn wnd_proc(
                 hwnd,
                 hinst,
                 "STATIC",
-                "URL / Magnet / .torrent file:",
+                "URL (HTTP/S, FTP/SFTP, Magnet) or .torrent file:",
                 0,
                 0,
                 font,
@@ -475,6 +480,17 @@ unsafe extern "system" fn wnd_proc(
 }
 
 fn main() {
+    if let Ok(pass) = std::env::var("FASTGET_SFTP_PASS") {
+        if !pass.is_empty() && std::env::args().any(|a| a.contains("askpass") || a.contains("password") || a.contains("Password")) {
+            println!("{}", pass);
+            return;
+        }
+        // OpenSSH passes the prompt string as argv[1] to SSH_ASKPASS
+        if !pass.is_empty() && std::env::args().len() > 1 {
+            println!("{}", pass);
+            return;
+        }
+    }
     unsafe {
         let icc = INITCOMMONCONTROLSEX {
             dwSize: std::mem::size_of::<INITCOMMONCONTROLSEX>() as DWORD,
@@ -483,8 +499,8 @@ fn main() {
         InitCommonControlsEx(&icc);
 
         let hinst = GetModuleHandleW(std::ptr::null());
-        let class_name = to_wide("MiniAxelWnd");
-        let title = to_wide("Mini-Axel Downloader (HTTP + BT)");
+        let class_name = to_wide("FastGetWnd");
+        let title = to_wide("FastGet");
 
         let wc = WNDCLASSEXW {
             cbSize: std::mem::size_of::<WNDCLASSEXW>() as UINT,

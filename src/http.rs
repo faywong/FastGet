@@ -82,7 +82,7 @@ impl Drop for WinHttpHandle {
 }
 
 fn open_session() -> Result<WinHttpHandle, String> {
-    let agent = to_wide("mini-axel/0.1");
+    let agent = to_wide("fastget/0.1");
     unsafe {
         let mut h = WinHttpOpen(
             agent.as_ptr(),

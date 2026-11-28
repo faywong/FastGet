@@ -136,7 +136,7 @@ fn sanitize_component(s: &str) -> String {
 }
 
 fn generate_peer_id() -> [u8; 20] {
-    let mut id = *b"-MA0100-000000000000";
+    let mut id = *b"-FG0100-000000000000";
     let nanos = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_nanos())
